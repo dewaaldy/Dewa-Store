@@ -607,11 +607,25 @@
 
         // Simpan katalog ke Supabase (hanya admin yang diizinkan database)
         async function saveProductsToStorage() {
-            if (db && catalogLoaded) {
-                const { data, error } = await db.from('katalog').upsert({ id: 1, data: products }).select('id');
-                if (!error && data && data.length) return true;
+            let pesan = 'Library Supabase tidak termuat';
+            if (db) {
+                const s = await db.auth.getSession();
+                const login = s.data.session ? s.data.session.user.email : 'tidak';
+                // Jangan menimpa katalog online kalau belum berhasil dibaca
+                const cek = catalogLoaded ? {} : await db.from('katalog').select('id').limit(1);
+                if (cek.error) {
+                    pesan = 'Baca katalog: ' + cek.error.message;
+                } else {
+                    const { data, error } = await db.from('katalog').upsert({ id: 1, data: products }).select('id');
+                    if (!error && data && data.length) {
+                        catalogLoaded = true;
+                        return true;
+                    }
+                    pesan = error ? error.message : 'Tidak ada baris tersimpan';
+                }
+                pesan += ' | login: ' + login;
             }
-            showToast('Gagal menyimpan ke server. Perubahan dibatalkan.');
+            alert('Gagal simpan: ' + pesan);
             await loadProducts();
             return false;
         }
